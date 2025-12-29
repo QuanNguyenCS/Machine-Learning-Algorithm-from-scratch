@@ -31,67 +31,102 @@ We update the parameters $w$ and $b$ by moving in the opposite direction of the 
 
 Update Rules:
 
-$w = w - \alpha \cdot dw$
+$$w = w - \alpha \cdot dw$$
 
-$b = b - \alpha \cdot db$
+$$b = b - \alpha \cdot db$$
 
 Where $\alpha$ is the Learning Rate.
 
 Gradient Calculation:
 Using the chain rule, we calculate the gradients for $w$ and $b$ as follows:
 
-$$dw = \frac{\partial J}{\partial b} = \frac{2}{m} \sum_{i=1}^{m} (\hat{y}_{i} - y_{i})x_{i}$$
+$$dw = \frac{\partial J}{\partial b} = \frac{2}{m} \sum_{i=1}^{m} (\hat{y}_{i} - y_{i})x_{i} = \frac{2}{m}X^{T}(\hat{y}_{i} - y_{i}) $$
 
 $$db = \frac{\partial J}{\partial b} = \frac{2}{m} \sum_{i=1}^{m} (\hat{y}_{i} - y_{i})$$
 
+### 1.4. Optimazation via Ordinary Least Squares
+
+OLS is a non-iterative method that uses calculus to find the values of $w$ and $b$ that minimize the loss function.
+
+#### 1.4.1. The Simple Scalar Approach (Simple Linear Regression)
+
+When dealing with only one feature ($x$), we can find the optimal parameters by taking partial derivatives of the loss function and setting them to zero. This leads to the following formulas:
+
+Slope ($w$):$$w = \frac{\sum_{i=1}^{m} (x_i - \bar{x})(y_i - \bar{y})}{\sum_{i=1}^{m} (x_i - \bar{x})^2}$$
+
+Intercept ($b$):$$b = \bar{y} - w\bar{x}$$
+
+Where $\bar{x}$ and $\bar{y}$ are the mean values of the input and target respectively.
+
+#### 1.4.2. The Vectorized Approach (Multiple Linear Regression)
+
+In real-world projects with multiple features, calculating summations for every variable is inefficient. Instead, we use Linear Algebra to represent the system.We simplify the equation by augmenting the feature matrix $X$ with a column of 1s (to account for the bias $b$). This allows us to treat $w$ and $b$ as a single weight vector $\theta$.The Normal Equation:By setting the gradient of the MSE with respect to $\theta$ to zero, we derive the exact analytical solution:$$\hat{\theta} = (X^T X)^{-1} X^T y$$
+
 ## 2. LinearRegression Class Introduction
 
-The LinearRegression class is designed to handle training and prediction automatically.
+The LinearRegression class inherits from BaseModel and features an intelligent solver selection mechanism.
 
 Key Attributes:
 
-learning_rate: The step size for weight updates (default: 0.01).
++ method: Supports 'ols', 'mse', or 'auto'.
 
-n_iterations: Number of optimization iterations (default: 1000).
+* If 'auto': The model automatically chooses OLS for small data (rows $\leq$ 1000 and features $\leq$ 10) and MSE (Gradient Descent) for larger datasets.
 
-weights & bias: Parameters learned by the model after calling the fit method.
+* 'learning_rate' ($\alpha$): Step size for Gradient Descent (default: 0.01).
 
-cost_history: A list storing the loss function values after each iteration for tracking and visualization.
+* n_iterations: Total training epochs for the iterative solver (default: 1000).
+
+* loss_history: Stores the MSE value at each iteration (only for method='mse').
+
+* weights & bias: The learned parameters of the model.
 
 Key Methods:
 
-fit(X, y): Executes the training process using Gradient Descent.
+* fit(X, y): Handles data conversion, solver selection, and parameter optimization.
 
-predict(X): Returns predicted values based on current weights.
+* predict(X): Applies the learned linear equation to new data.
 
 ## 3. Usage Guide
+### 3.1. Prepare Data
+The model utilizes convert_to_numpy() to handle various input types (lists, arrays).
 
-To use this model, follow these steps:
+Python
 
-from src.linear_regression import LinearRegression
 import numpy as np
+from src.linear_regression import LinearRegression
 
-### 3.1. Prepare data
 X = np.array([[1], [2], [3], [4]])
-y = np.array([3, 5, 7, 9]) # Pattern: y = 2x + 1
+y = np.array([[3], [5], [7], [9]]) # y = 2x + 1
+### 3.2. Initialize and Train
+You can let the model decide the best method or force a specific one.
 
-### 3.2. Initialize the model
-model = LinearRegression(learning_rate=0.01, n_iterations=2000)
+Python
+'''
+# Automatic selection (Best practice)
+model = LinearRegression(method='auto')
 
-### 3.3. Train the model
+# Or force Gradient Descent for specific tuning
+# model = LinearRegression(method='mse', learning_rate=0.05, n_iterations=500)
+
 model.fit(X, y)
-
-### 3.4. Predict
+'''
+### 3.3. Prediction and Results
+Python
+'''
 X_new = np.array([[5], [6]])
 predictions = model.predict(X_new)
 
-print(f"Learned Weights: {model.weights}")
-print(f"Learned Bias: {model.bias}")
-print(f"Predictions for [5, 6]: {predictions.flatten()}")
+print(f"Weights:\n {model.weights}")
 
+print(f"Bias: {model.bias}")
 
+print(f"Predictions: {predictions.flatten()}")
+'''
 ## 4. Key Features
+Intelligent Switching: It optimizes performance by using the exact OLS solution for small-scale problems and the memory-efficient Gradient Descent for large-scale features.
 
-Vectorized Operations: The entire gradient calculation and prediction process utilizes NumPy matrix multiplication, significantly improving performance over standard for loops.
+Vectorized Gradient Calculation: The Gradient Descent implementation uses np.dot(X.T, error) to calculate gradients for all features simultaneously, maximizing NumPy's computational efficiency.
 
-Robustness: Automatically handles and converts input data (lists, 1D arrays) into standard 2D matrices via BaseModel.
+Encapsulated Robustness: By leveraging BaseModel, the class ensures that all input data is validated and transformed into consistent NumPy dimensions before computation begins.
+
+Progress Monitoring: In 'mse' mode, the model provides real-time loss feedback every 100 iterations, allowing you to monitor convergence.
